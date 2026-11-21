@@ -91,6 +91,8 @@
   .sheet .ru { color:var(--amber); font-size:17px; margin:4px 0 10px; overflow-wrap:anywhere; }
   .sheet input { margin-bottom:10px; }
   .pdf-pages { overflow-x:auto; margin:0 -16px; padding:0 16px; }
+  body.wide .wrap { max-width:none; }
+  body.wide .reader-text { max-width:820px; margin:0 auto; } /* текст абзацами: длинная строка читается плохо */
   .pdf-page { position:relative; margin:0 auto 12px; background:#fff; box-shadow:0 1px 8px rgba(0,0,0,.6); --scale-round-x:1px; --scale-round-y:1px; }
   .pdf-page canvas { position:absolute; inset:0; width:100%; height:100%; }
   .pdf-page .pg-num { position:absolute; right:6px; bottom:4px; font:11px ui-monospace,Consolas,monospace; color:#6b7280; z-index:2; pointer-events:none; }
@@ -112,6 +114,8 @@
   .dlg-who { font:12px ui-monospace,Consolas,monospace; color:var(--dim); margin-bottom:2px; }
   label.btn { flex:1; text-align:center; font:inherit; background:#1f2937; border:1px solid #374151; border-radius:12px; padding:14px; cursor:pointer; min-height:48px; }
   .seg { display:flex; gap:6px; }
+  .aseg button { min-height:40px; padding:6px 4px; font-size:13px; }
+  .aseg button .n { display:block; font:11px ui-monospace,Consolas,monospace; color:var(--dim); }
   .aacts { display:flex; flex-wrap:wrap; gap:6px; }
   .aacts button { flex:1 1 45%; min-height:44px; padding:8px; font-size:13px; text-align:center; }
   .seg button { flex:1; text-align:center; padding:10px; min-height:44px; font-size:14px; }
@@ -235,6 +239,7 @@
         <label class="btn" for="pdfFile" style="flex:0 0 auto;padding:10px 14px;min-height:44px">📂</label><input type="file" id="pdfFile" accept="application/pdf,.pdf" class="hidden">
         <div class="seg" id="rdMode" style="flex:2"><button data-mode="page">Оригинал</button><button data-mode="text">Текст</button></div>
         <div class="seg" id="rdZoom" style="flex:1"><button data-z="-">−</button><button data-z="+">+</button></div>
+        <button id="rdFull" class="hidden" title="Во весь экран" style="flex:0 0 auto;padding:10px 14px;min-height:44px">⛶</button>
       </div>
     </div>
     <p class="small" id="rdInfo" style="margin:10px 0">📂 - открыть PDF из «Файлов» или Telegram. Выдели слово (долгое нажатие) - внизу перевод из твоего словаря и «+ В словарь». Файл никуда не загружается.</p>
@@ -332,6 +337,12 @@
       <div class="seg" id="aSrc" style="margin-bottom:8px">
         <button data-src="phrases">фразы</button><button data-src="words">слова</button><button data-src="all">всё</button>
       </div>
+      <div class="seg aseg" id="aOnly" style="margin-bottom:8px">
+        <button data-only="all">все</button><button data-only="priority">★</button><button data-only="hard">трудные</button><button data-only="new">новые</button>
+      </div>
+      <div class="seg aseg" id="aOrder" style="margin-bottom:8px">
+        <button data-order="smart">★ и трудные первыми</button><button data-order="random">🔀 случайно</button>
+      </div>
       <div class="seg" id="aDir">
         <button data-dir="en">англ → рус<br><span class="small">понимать</span></button>
         <button data-dir="ru">рус → англ<br><span class="small">вспоминать</span></button>
@@ -360,7 +371,7 @@
   </div>
 </div>
 
-<script>if (/^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname) && !window.POCKET_PORTABLE) document.getElementById('toMenu').hidden = false</script>
+<script>if (/^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname)) document.getElementById('toMenu').hidden = false</script>
 <script src="trainer-core.js"></script>
 <script src="pocket-core.js"></script>
 <script src="data.js"></script>
@@ -372,7 +383,13 @@
   var K = { phr: 'phrase-trainer.v1', wrd: 'glossary-progress-v1', mis: 'pocket-mistakes.v1', key: 'pocket-key.v1', audio: 'pocket-audio.v1', merged: 'pocket-merged-build.v1', settings: 'pocket-settings.v1', inbox: 'pocket-inbox.v1', extra: 'pocket-cards.v1', meta: 'pocket-sync-meta.v1', pdfPos: 'pocket-pdf-pos.v1', pdfMode: 'pocket-pdf-mode.v1' }
   var $ = function (id) { return document.getElementById(id) }
   var SCREENS = ['msg', 'lock', 'home', 'session', 'done', 'audio', 'dict', 'settings', 'reader', 'dialogs']
-  function show(id) { SCREENS.forEach(function (x) { $(x).classList.toggle('hidden', x !== id) }); $('sheet').classList.add('hidden'); window.scrollTo(0, 0) }
+  function show(id) {
+    SCREENS.forEach(function (x) { $(x).classList.toggle('hidden', x !== id) })
+    $('sheet').classList.add('hidden')
+    // Чтение - во всю ширину окна (на ПК PDF под размер Chrome, запрос 21.11); остальное - узкой колонкой
+    document.body.classList.toggle('wide', id === 'reader')
+    window.scrollTo(0, 0)
+  }
   function message(text) { $('msgText').textContent = text; show('msg') }
   function el(tag, text, cls) { var e = document.createElement(tag); if (text != null) e.textContent = text; if (cls) e.className = cls; return e }
 
@@ -476,9 +493,9 @@
   // База - на ПК (файлы private/). На ПК (localhost) «Подход» синхронизируется с ней сам через /api/trainer/pocket-sync;
   // телефон -> ПК - файл «Экспорт» (прогресс + добавленные слова) -> «Импорт» на ПК; ПК -> телефон - при публикации
   // или файлом «Экспорт» с ПК (прогресс + колода ПК с новыми словами и фразами-примерами).
-  // Другой ПК («Подход» с флешки, npm run pocket:portable): тоже localhost, но базы ПК там нет - ведём себя как
-  // телефон (экспорт / импорт файлом). Флаг ставит в страницу сервер папки (server.ps1).
-  var PORTABLE = !!window.POCKET_PORTABLE
+  // Другой ПК («Подход» с флешки, npm run pocket:portable - index.html открыт с диска): базы ПК там нет - ведём
+  // себя как телефон (экспорт / импорт файлом, без меню «Поделиться»)
+  var PORTABLE = location.protocol === 'file:'
   var LOCAL = /^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname) && !PORTABLE
   var inbox = load(K.inbox, []); if (!Array.isArray(inbox)) inbox = []
   var extra = load(K.extra, []); if (!Array.isArray(extra)) extra = []
@@ -1198,8 +1215,25 @@
     allPhrases().forEach(function (c) { entries.push({ id: c.id, en: c.en, ru: c.ru, kind: 'phrases' }) })
     return (dictIndex = P.buildIndex(entries))
   }
+  function loadScript(src) {
+    return new Promise(function (resolve, reject) {
+      var s = document.createElement('script')
+      s.src = src
+      s.onload = resolve
+      s.onerror = function () { reject(new Error('нет файла ' + src)) }
+      document.head.appendChild(s)
+    })
+  }
   function loadPdfJs() {
     if (pdfjs) return Promise.resolve(pdfjs)
+    // С диска (file:// - «Подход» на другом ПК двойным щелчком по index.html) браузер не грузит модули и Worker:
+    // обычные скрипты из пакета (npm run pocket:portable), PDF разбирается в основном потоке - PDF.js сам берёт
+    // движок из globalThis.pdfjsWorker
+    if (location.protocol === 'file:') {
+      return loadScript('pdf.worker.classic.js')
+        .then(function () { return loadScript('pdf.classic.js') })
+        .then(function () { return (pdfjs = window.pdfjsLib) })
+    }
     return import(new URL('pdf.min.mjs', location.href).href).then(function (m) {
       m.GlobalWorkerOptions.workerSrc = new URL('pdf.worker.min.mjs', location.href).href
       return (pdfjs = m)
@@ -1220,15 +1254,18 @@
   }
   function openPdf(buf, name, fromStore) {
     $('rdInfo').textContent = 'Открываю…'
+    // Копию для «последней книги» - сразу: PDF.js забирает буфер себе (detach), без Worker (с диска) - мгновенно,
+    // и копия в IndexedDB падала «detached ArrayBuffer» (21.11); с Worker это была гонка
+    var keep = fromStore ? null : buf.slice(0)
     return loadPdfJs().then(function (m) {
-      if (!fromStore) idb('readwrite', function (st) { return st.put({ name: name, buf: buf.slice(0) }, 'last') }).catch(function () {})
+      if (keep) idb('readwrite', function (st) { return st.put({ name: name, buf: keep }, 'last') }).catch(function () {})
       return m.getDocument({ data: new Uint8Array(buf) }).promise
     }).then(function (pdf) {
       R.pdf = pdf; R.name = name
       $('rdTitle').textContent = name.length > 34 ? name.slice(0, 32) + '…' : name
       var pos = load(K.pdfPos, null)
       R.page = pos && pos.name === name ? pos.page : 1
-      $('rdInfo').textContent = pdf.numPages + ' стр. Выдели слово (долгое нажатие) - перевод внизу.'
+      $('rdInfo').textContent = pdf.numPages + ' стр. Выдели слово (' + (PORTABLE ? 'мышью' : 'долгое нажатие') + ') - перевод внизу.'
       return buildView()
     }).catch(function (e) { $('rdInfo').textContent = 'Не открылся: ' + (e && e.message ? e.message : e) })
   }
@@ -1272,6 +1309,7 @@
     return R.pdf.getPage(1).then(function (first) {
       var base = first.getViewport({ scale: 1 })
       var sc = pageScale(base)
+      R.builtW = $('rdPages').clientWidth
       var box = $('rdPages')
       for (var n = 1; n <= R.pdf.numPages; n++) {
         var w = el('div', null, 'pdf-page')
@@ -1340,6 +1378,23 @@
       buildView()
     }
   })
+  // ⛶ Во весь экран (ПК, Android; на iPhone Safari этого нет - кнопка скрыта)
+  $('rdFull').classList.toggle('hidden', !document.fullscreenEnabled)
+  $('rdFull').onclick = function () {
+    if (document.fullscreenElement) document.exitFullscreen().catch(function () {})
+    else document.documentElement.requestFullscreen().catch(function () {})
+  }
+  // Окно поменяло ширину (Chrome развернули, ⛶, поворот) - страницы PDF заново под новую ширину, с той же страницы
+  var lastW = window.innerWidth, resizeT = null
+  window.addEventListener('resize', function () {
+    clearTimeout(resizeT)
+    resizeT = setTimeout(function () {
+      if (Math.abs(window.innerWidth - lastW) < 40) return // мелочь (полоса прокрутки, панель адреса) - не перерисовываем
+      lastW = window.innerWidth
+      // Читалка закрыта - пересоберём при входе (goReader сравнит ширину)
+      if (!$('reader').classList.contains('hidden') && R.pdf && R.mode !== 'text') buildView()
+    }, 300)
+  })
   function renderPage(n) {
     return R.pdf.getPage(n).then(function (page) { return page.getTextContent() }).then(function (tc) {
       var box = $('rdText')
@@ -1378,12 +1433,18 @@
   $('goReader').onclick = function () {
     show('reader')
     renderSegs()
+    // Книга открыта, а окно с тех пор поменяло ширину - страницы под новую ширину
+    if (R.pdf && R.mode !== 'text' && Math.abs($('rdPages').clientWidth - (R.builtW || 0)) > 40) return void buildView()
     if (R.pdf) return
     idb('readonly', function (st) { return st.get('last') })
       .then(function (last) { if (last && last.buf) openPdf(last.buf, last.name, true) })
       .catch(function () {})
   }
-  $('rdBack').onclick = function () { showHome(); if (LOCAL && inbox.length) syncPc() }
+  $('rdBack').onclick = function () {
+    if (document.fullscreenElement) document.exitFullscreen().catch(function () {})
+    showHome()
+    if (LOCAL && inbox.length) syncPc()
+  }
   $('pdfFile').onchange = function () {
     var f = this.files && this.files[0]
     this.value = ''
@@ -1627,39 +1688,60 @@
   var A = null
   var aSet = load(K.audio, { dir: 'en', gap: 4 })
   if (['phrases', 'words', 'all'].indexOf(aSet.src) < 0) aSet.src = 'all'
+  if (['all', 'priority', 'hard', 'new'].indexOf(aSet.only) < 0) aSet.only = 'all'
+  if (['smart', 'random'].indexOf(aSet.order) < 0) aSet.order = 'smart'
+  var ONLY_RU = { all: 'все', priority: '★', hard: 'трудные', 'new': 'новые' }
   function renderAudioSettings() {
     Array.prototype.forEach.call($('aSrc').children, function (b) { b.classList.toggle('on', b.dataset.src === aSet.src) })
+    // Сколько карточек в группе - при выбранных «фразы / слова / всё»
+    var n = P.audioCounts(aSet.src === 'words' ? [] : allPhrases(), aSet.src === 'phrases' ? [] : data.words.filter(wordAllowed), phr.cards, wrd.cards)
+    Array.prototype.forEach.call($('aOnly').children, function (b) {
+      b.classList.toggle('on', b.dataset.only === aSet.only)
+      b.innerHTML = ''
+      b.appendChild(document.createTextNode(ONLY_RU[b.dataset.only]))
+      b.appendChild(el('span', String(n[b.dataset.only]), 'n'))
+    })
+    Array.prototype.forEach.call($('aOrder').children, function (b) { b.classList.toggle('on', b.dataset.order === aSet.order) })
     Array.prototype.forEach.call($('aDir').children, function (b) { b.classList.toggle('on', b.dataset.dir === aSet.dir) })
     Array.prototype.forEach.call($('aGap').children, function (b) { b.classList.toggle('on', Number(b.dataset.gap) === aSet.gap) })
   }
   Array.prototype.forEach.call($('aDir').children, function (b) { b.onclick = function () { aSet.dir = b.dataset.dir; save(K.audio, aSet); renderAudioSettings() } })
   Array.prototype.forEach.call($('aGap').children, function (b) { b.onclick = function () { aSet.gap = Number(b.dataset.gap); save(K.audio, aSet); renderAudioSettings() } })
-  // Что слушать: фразы / слова / всё (запрос владельца 21.11). Смена на ходу - новый список с начала.
-  Array.prototype.forEach.call($('aSrc').children, function (b) {
-    b.onclick = function () {
-      var list = audioList(b.dataset.src)
-      if (!list.length) return alert('В «' + b.textContent + '» слушать нечего: всё выучено или исключено')
-      aSet.src = b.dataset.src
-      save(K.audio, aSet)
-      renderAudioSettings()
-      if (!A) return
-      A.list = list
-      A.i = 0
-      A.token++
-      stopSpeaking()
-      if (A.paused) { showAudioItem(); renderActs() } else playLoop()
-    }
-  })
-  // Вперемешку, но ★ «учить первым» и трудные - первыми; исключённое и выученное не звучат (audioPlaylist)
-  function audioList(src) {
-    return P.audioPlaylist(src === 'words' ? [] : allPhrases(), src === 'phrases' ? [] : data.words.filter(wordAllowed), phr.cards, wrd.cards, day())
+  // Что и как слушать (запрос владельца 21.11): фразы / слова / всё; все / ★ / трудные / новые; ★ и трудные
+  // первыми / случайно. Смена на ходу - новый список с начала; пустой выбор не включается.
+  function bindAudioSeg(id, key) {
+    Array.prototype.forEach.call($(id).children, function (b) {
+      b.onclick = function () {
+        var next = Object.assign({}, aSet)
+        next[key] = b.dataset[key]
+        var list = audioList(next)
+        if (!list.length) return alert('Слушать нечего: в «' + (key === 'only' ? ONLY_RU[next.only] : b.textContent) + '» всё выучено, исключено или пусто')
+        aSet = next
+        save(K.audio, aSet)
+        renderAudioSettings()
+        if (!A) return
+        A.list = list
+        A.i = 0
+        A.token++
+        stopSpeaking()
+        if (A.paused) { showAudioItem(); renderActs() } else playLoop()
+      }
+    })
+  }
+  bindAudioSeg('aSrc', 'src')
+  bindAudioSeg('aOnly', 'only')
+  bindAudioSeg('aOrder', 'order')
+  // Исключённое и выученное не звучат никогда (audioPlaylist)
+  function audioList(s) {
+    return P.audioPlaylist(s.src === 'words' ? [] : allPhrases(), s.src === 'phrases' ? [] : data.words.filter(wordAllowed), phr.cards, wrd.cards, day(), Infinity, Math.random, { only: s.only, order: s.order })
   }
 
   $('goAudio').onclick = function () {
     if (!('speechSynthesis' in window)) return alert('Браузер не умеет озвучивать текст')
     // Без лимита времени: играет, пока не нажмёшь «Стоп»
-    var list = audioList(aSet.src)
-    if (!list.length && aSet.src !== 'all') { aSet.src = 'all'; save(K.audio, aSet); list = audioList('all') }
+    var list = audioList(aSet)
+    // Запомненный выбор опустел (всё выучено) - слушаем все невыученные
+    if (!list.length && (aSet.src !== 'all' || aSet.only !== 'all')) { aSet.src = 'all'; aSet.only = 'all'; save(K.audio, aSet); list = audioList(aSet) }
     if (!list.length) return alert('Нечего слушать')
     A = { list: list, i: 0, elapsed: 0, paused: false, token: 0, dirty: false }
     $('aActs').classList.add('hidden')
@@ -1726,6 +1808,7 @@
       showAudioItem()
     }
     renderActs()
+    renderAudioSettings() // числа «★ / трудные / новые»
   }
 
   function playLoop() {
