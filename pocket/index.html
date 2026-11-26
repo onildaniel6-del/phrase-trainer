@@ -48,7 +48,15 @@
   .stick { position:fixed; z-index:15; left:0; right:0; bottom:0; max-width:560px; margin:0 auto !important;
            padding:10px calc(16px + env(safe-area-inset-right)) calc(10px + env(safe-area-inset-bottom)) calc(16px + env(safe-area-inset-left));
            background:rgba(3,7,18,.94); -webkit-backdrop-filter:blur(10px); backdrop-filter:blur(10px); border-top:1px solid var(--line); }
-  #session { padding-bottom:calc(84px + env(safe-area-inset-bottom)); }
+  #session, #hwPlay { padding-bottom:calc(84px + env(safe-area-inset-bottom)); }
+  .hw-q { font-size:20px; line-height:1.45; margin:0 0 12px; overflow-wrap:anywhere; -webkit-user-select:text; user-select:text; }
+  .hw-rule { white-space:pre-line; font-size:15px; line-height:1.5; overflow-wrap:anywhere; -webkit-user-select:text; user-select:text; }
+  .hw-item { background:#0b1220; border:1px solid var(--line); border-radius:12px; padding:12px; }
+  .hw-item .t { font-weight:600; overflow-wrap:anywhere; }
+  .hw-item .acts { display:flex; flex-wrap:wrap; gap:6px; margin-top:10px; }
+  .hw-item .acts button, .hw-item .acts a { flex:1 1 30%; min-height:44px; padding:8px 10px; font-size:14px; text-align:center; }
+  .hw-item .acts a { color:var(--muted); border:1px solid #374151; border-radius:12px; text-decoration:none; display:flex; align-items:center; justify-content:center; }
+  #hwForm input { margin-bottom:8px; }
   .reader-bar { position:sticky; top:0; z-index:8; margin:0 -16px; padding:calc(6px + env(safe-area-inset-top)) 16px 8px;
                 background:rgba(3,7,18,.94); -webkit-backdrop-filter:blur(8px); backdrop-filter:blur(8px); }
   .ios-tip { border:1px dashed #374151; border-radius:12px; padding:10px 12px; margin-top:12px; font-size:14px; color:var(--muted); }
@@ -152,6 +160,7 @@
         <button class="section" id="goMis"><b>🎯 Свои ошибки</b><span id="cMis"></span></button>
         <button class="section" id="goPhr"><b>🃏 Фразы</b><span id="cPhr"></span></button>
         <button class="section" id="goWrd"><b>📚 Слова ПНР</b><span id="cWrd"></span></button>
+        <button class="section" id="goHw"><b>📝 Курсы: домашка</b><span id="cHw"></span></button>
         <button class="primary" id="goAll">Всё подряд: ошибки → фразы → слова</button>
         <button id="goHard">🔥 Трудные</button>
         <button id="goAudio">🎧 Аудио в наушниках</button>
@@ -274,6 +283,52 @@
   </div>
 
   <!-- Подход -->
+  <div id="hw" class="hidden">
+    <div class="top"><button class="link" id="hwBack" style="padding-left:0">← Назад</button><span class="mode" style="margin:0">курсы: домашка</span></div>
+    <div id="hwForm" class="panel">
+      <p class="muted" style="margin:0 0 10px">Ссылка на упражнение с курсов (English File, Wordwall, test-english…) - ИИ составит свои упражнения на ту же тему: выбор ответа, впиши слово, соотнеси слово с определением.</p>
+      <input type="text" id="hwUrl" placeholder="https://… ссылка на упражнение" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false">
+      <input type="text" id="hwTopic" placeholder="тема, если знаешь: auxiliary verbs" autocomplete="off" autocapitalize="off" spellcheck="false">
+      <input type="text" id="hwNote" placeholder="что задали (необязательно): unit 1B, ex. a-c" autocomplete="off">
+      <div class="row"><button class="primary" id="hwAdd">+ Составить упражнения</button></div>
+      <p class="small" id="hwMsg" style="margin:8px 0 0"></p>
+    </div>
+    <div id="hwList" class="stack" style="margin-top:12px"></div>
+  </div>
+
+  <div id="hwPlay" class="hidden">
+    <div class="top"><button class="link" id="hwpBack" style="padding-left:0">← К списку</button><span class="clock" id="hwpCount"></span></div>
+    <div class="bar" style="margin-bottom:14px"><div id="hwpBar"></div></div>
+    <div class="panel" id="hwpCard">
+      <div class="top" style="margin-bottom:4px"><span class="mode" id="hwpEx" style="margin:0"></span><button class="link" id="hwpRuleBtn" style="padding:0 4px">📘 правило</button></div>
+      <div id="hwpRule" class="feedback hw-rule hidden" style="margin:0 0 12px"></div>
+      <p class="sub" id="hwpInstr"></p>
+      <p class="hw-q" id="hwpQ"></p>
+      <p class="small warn hidden" id="hwpHint" style="margin:-4px 0 10px"></p>
+      <div id="hwpOpts" class="opts"></div>
+      <div id="hwpType" class="hidden">
+        <input type="text" id="hwpInput" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="done" placeholder="впиши пропущенное">
+        <div class="row stick"><button id="hwpDontKnow">Не знаю</button><button class="primary" id="hwpCheck">Проверить</button></div>
+      </div>
+      <div id="hwpFb" class="feedback hidden">
+        <div id="hwpVerdict"></div>
+        <div class="answer" id="hwpAnswer"></div>
+        <div class="muted" id="hwpExplain" style="margin-top:6px"></div>
+        <button class="link" id="hwpBad" style="padding-left:0">⚠ В вопросе ошибка - убрать из набора</button>
+        <div class="row stick"><button id="hwpSpeak" style="flex:0 0 auto">🔊</button><button class="primary" id="hwpNext" style="flex:3">Дальше</button></div>
+      </div>
+    </div>
+    <div class="panel hidden" id="hwpDone">
+      <p class="prompt" id="hwpDoneTitle"></p>
+      <div class="muted" id="hwpDoneList"></div>
+      <div class="stack" style="margin-top:14px">
+        <button class="primary" id="hwpWrong">🔁 Ещё раз только ошибки</button>
+        <button id="hwpAgain">↻ Весь набор заново</button>
+        <button id="hwpToList">← К списку</button>
+      </div>
+    </div>
+  </div>
+
   <div id="session" class="hidden">
     <div class="top"><span class="mode" id="blockName" style="margin:0"></span><span class="clock" id="clock"></span></div>
     <div class="bar" style="margin-bottom:14px"><div id="bar"></div></div>
@@ -380,9 +435,9 @@
   'use strict'
   var C = window.TrainerCore, P = window.PocketCore
   // Ключи прогресса - те же, что у тренажёра фраз и глоссария: на одном сайте прогресс общий
-  var K = { phr: 'phrase-trainer.v1', wrd: 'glossary-progress-v1', mis: 'pocket-mistakes.v1', key: 'pocket-key.v1', audio: 'pocket-audio.v1', merged: 'pocket-merged-build.v1', settings: 'pocket-settings.v1', inbox: 'pocket-inbox.v1', extra: 'pocket-cards.v1', meta: 'pocket-sync-meta.v1', pdfPos: 'pocket-pdf-pos.v1', pdfMode: 'pocket-pdf-mode.v1' }
+  var K = { phr: 'phrase-trainer.v1', wrd: 'glossary-progress-v1', mis: 'pocket-mistakes.v1', key: 'pocket-key.v1', audio: 'pocket-audio.v1', merged: 'pocket-merged-build.v1', settings: 'pocket-settings.v1', inbox: 'pocket-inbox.v1', extra: 'pocket-cards.v1', meta: 'pocket-sync-meta.v1', pdfPos: 'pocket-pdf-pos.v1', pdfMode: 'pocket-pdf-mode.v1', hwSets: 'pocket-hw-sets.v1', hwProg: 'pocket-hw-progress.v1', hwInbox: 'pocket-hw-inbox.v1' }
   var $ = function (id) { return document.getElementById(id) }
-  var SCREENS = ['msg', 'lock', 'home', 'session', 'done', 'audio', 'dict', 'settings', 'reader', 'dialogs']
+  var SCREENS = ['msg', 'lock', 'home', 'session', 'done', 'audio', 'dict', 'settings', 'reader', 'dialogs', 'hw', 'hwPlay']
   function show(id) {
     SCREENS.forEach(function (x) { $(x).classList.toggle('hidden', x !== id) })
     $('sheet').classList.add('hidden')
@@ -485,7 +540,9 @@
       if (r.phrases + r.glossary + r.mistakes || r.settings) note = 'С ПК подтянуто: фраз ' + r.phrases + ', слов ' + r.glossary + ', ошибок ' + r.mistakes + (r.settings ? ', настройки' : '')
     }
     setSyncInfo(note)
-    showHome()
+    mergeHw(data.homework, data.hwProgress)
+    if (location.hash === '#homework') showHw()
+    else showHome()
     if (LOCAL) syncPc()
   }
 
@@ -500,6 +557,10 @@
   var inbox = load(K.inbox, []); if (!Array.isArray(inbox)) inbox = []
   var extra = load(K.extra, []); if (!Array.isArray(extra)) extra = []
   var meta = load(K.meta, {}) || {}
+  // Домашка с курсов: наборы (сборка + ПК + файл), результаты, ссылки с телефона - ждут ПК
+  var hwSets = load(K.hwSets, []); if (!Array.isArray(hwSets)) hwSets = []
+  var hwProg = load(K.hwProg, null); if (!hwProg || !hwProg.sets) hwProg = { sets: {} }
+  var hwInbox = load(K.hwInbox, []); if (!Array.isArray(hwInbox)) hwInbox = []
   var phrasesCache = null, dictIndex = null
   function cardsChanged() { phrasesCache = null; dictIndex = null }
 
@@ -518,6 +579,13 @@
     } else if (e.key === K.settings) SET = P.normalizeSettings(load(K.settings, null))
     else if (e.key === K.inbox) { inbox = load(K.inbox, []); if (!Array.isArray(inbox)) inbox = []; cardsChanged() }
     else if (e.key === K.extra) { extra = load(K.extra, []); if (!Array.isArray(extra)) extra = []; cardsChanged() }
+    else if (e.key === K.hwSets || e.key === K.hwProg || e.key === K.hwInbox) {
+      var hs = load(K.hwSets, []), hp = load(K.hwProg, null), hi = load(K.hwInbox, [])
+      if (Array.isArray(hs)) hwSets = hs
+      if (hp && hp.sets) hwProg = hp
+      if (Array.isArray(hi)) hwInbox = hi
+      if (!$('hw').classList.contains('hidden')) renderHw()
+    }
     else return
     if (!data || S || A) return // идёт занятие - состояние уже свежее, экран не трогаем
     if (!$('home').classList.contains('hidden')) showHome()
@@ -539,8 +607,13 @@
       mistakes: { items: mis.items, days: mis.days || {} },
       inbox: inbox.slice(),
       settings: SET, // пороги и проверка - на другое устройство (позднее изменение побеждает)
+      // ссылки домашки, добавленные здесь: ПК составит упражнения. «Нужна тема» не шлём: на ПК синхронизация после
+      // каждого ответа - страница скачивалась бы каждый раз впустую
+      hwInbox: hwInbox.filter(function (i) { return !i.err }),
+      hwProgress: hwProg,
     }
     if (LOCAL) b.cards = extra // с ПК - колода целиком: новые слова попадут на телефон без публикации
+    if (LOCAL) b.homework = hwSets // с ПК - наборы домашки: на телефон без публикации
     return b
   }
   function setState(merged) {
@@ -582,6 +655,12 @@
       if (i && i.id && !inbox.some(function (x) { return x.id === i.id })) inbox.push(i)
     })
     pruneInbox()
+    var hwBefore = hwSets.length
+    if (Array.isArray(other.hwInbox)) other.hwInbox.forEach(function (i) {
+      if (i && i.id && i.url && !hwInbox.some(function (x) { return x.id === i.id })) hwInbox.push(i)
+    })
+    mergeHw(other.homework, other.hwProgress)
+    changed.homework = hwSets.length - hwBefore
     return changed
   }
   function fmtDate(iso) { return iso ? new Date(iso).toLocaleDateString('ru-RU', { day: '2-digit', month: '2-digit' }) : '' }
@@ -606,6 +685,7 @@
       .then(function (j) {
         setState(j.progress)
         if (Array.isArray(j.cards)) { extra = j.cards; save(K.extra, extra); cardsChanged() }
+        hwSyncResult(j)
         var res = j.inbox || [], done = {}
         res.forEach(function (x) { if (x.status !== 'pending') done[x.id] = 1 })
         inbox = inbox.filter(function (i) { return !done[i.id] })
@@ -659,7 +739,9 @@
       save(K.meta, meta)
       setSyncInfo('Импорт: обновлено фраз ' + r.phrases + ', слов ' + r.glossary + ', ошибок ' + r.mistakes + (r.cards ? ', новых карточек ' + r.cards : '') +
         (r.settings ? ', настройки (⚙) - из файла' : other.settings ? '' : '. В файле нет настроек - он из старой версии') +
-        (Array.isArray(other.inbox) && other.inbox.length ? ', добавленных слов ' + other.inbox.length : ''))
+        (Array.isArray(other.inbox) && other.inbox.length ? ', добавленных слов ' + other.inbox.length : '') +
+        (r.homework ? ', наборов домашки ' + r.homework : '') +
+        (Array.isArray(other.hwInbox) && other.hwInbox.length ? ', ссылок домашки ' + other.hwInbox.length : ''))
       showHome()
       return syncPc()
     }).catch(function (e) { alert('Импорт не удался: ' + (e && e.message ? e.message : e)) })
@@ -716,6 +798,7 @@
     $('goMis').disabled = !q.mistakes.length
     $('goPhr').disabled = !q.phrases.length
     $('goWrd').disabled = !q.words.length
+    $('cHw').textContent = hwCountLine()
     var due = nm.due + np.due + nw.due
     var total = q.mistakes.length + q.phrases.length + q.words.length
     $('homeTitle').textContent = !total ? 'Всё повторено 👍' : due ? 'Пора повторить: ' + due : 'Повторять пока нечего - можно учить новое'
@@ -1594,6 +1677,311 @@
     if (!$('dlgView').classList.contains('hidden')) showDialogList()
     else { showHome(); if (LOCAL && inbox.length) syncPc() }
   }
+
+  // ---------- Курсы: домашка ----------
+  // Ссылка на упражнение с курсов -> ИИ на ПК составляет свои упражнения на ту же тему (plans/2026-11-26-course-homework.md).
+  // На ПК (localhost) - сразу; на телефоне ссылка ждёт ПК: «Экспорт» -> «Импорт» на ПК, обратно - «Экспорт» с ПК.
+  // Решать упражнения можно везде и без сети: наборы лежат на устройстве.
+  var H = null // идёт набор: { set, qs, pos, right, wrong, only, answered }
+  var KIND_RU = { grammar: 'грамматика', vocabulary: 'лексика' }
+
+  function hwVisible() { return hwSets.filter(function (s) { return !(hwProg.sets[s.id] || {}).removed }) }
+  function mergeHw(sets, prog) {
+    if (Array.isArray(sets) && sets.length) hwSets = P.mergeHwSets(hwSets, sets)
+    if (prog && prog.sets) hwProg = P.mergeHwProgress(hwProg, prog)
+    var ids = {}
+    hwSets.forEach(function (s) { ids[s.id] = 1 })
+    hwInbox = hwInbox.filter(function (i) { return !ids[i.id] })
+    save(K.hwSets, hwSets); save(K.hwProg, hwProg); save(K.hwInbox, hwInbox)
+  }
+  // Ответ ПК на синхронизацию: наборы, результаты, что стало со ссылками с телефона
+  function hwSyncResult(j) {
+    mergeHw(j.homework, j.hwProgress)
+    ;(j.hwInbox || []).forEach(function (r) {
+      var it = hwInbox.filter(function (i) { return i.id === r.id })[0]
+      if (!it) return
+      if (r.status === 'added' || r.status === 'exists') hwInbox = hwInbox.filter(function (i) { return i.id !== r.id })
+      // failed - ПК не может без владельца (нужна тема): больше не шлём; pending - сбой ИИ / очередь: повторит сам
+      else if (r.status === 'failed') it.err = r.note || 'не вышло'
+      else it.wait = r.note || ''
+    })
+    save(K.hwInbox, hwInbox)
+    if (!$('hw').classList.contains('hidden')) renderHw()
+  }
+  function hwCountLine() {
+    var v = hwVisible(), fresh = v.filter(function (s) { return !(hwProg.sets[s.id] || {}).attempts }).length
+    if (!v.length && !hwInbox.length) return 'вставь ссылку на упражнение с курсов'
+    return 'наборов ' + v.length + (fresh ? ' · не начато ' + fresh : '') + (hwInbox.length ? ' · ждут ПК ' + hwInbox.length : '')
+  }
+  function hostOf(url) { try { return new URL(url).hostname.replace(/^www\./, '') } catch (e) { return '' } }
+
+  function showHw() {
+    H = null
+    stopSpeaking()
+    $('hwMsg').textContent = LOCAL ? '' : 'Без ПК ИИ недоступен: ссылка сохранится здесь, упражнения составит ПК при синхронизации (⬇ Экспорт → на ПК ⬆ Импорт, потом обратно).'
+    $('hwAdd').textContent = LOCAL ? '+ Составить упражнения' : '+ Сохранить ссылку для ПК'
+    renderHw()
+    show('hw')
+  }
+
+  function renderHw() {
+    var list = $('hwList')
+    list.innerHTML = ''
+    hwInbox.forEach(function (i) {
+      var box = el('div', null, 'hw-item')
+      box.appendChild(el('div', '⏳ ' + (i.topic || hostOf(i.url)), 't'))
+      box.appendChild(el('div', i.err ? 'ПК: ' + i.err + ' - убери и добавь снова с темой' : 'ждёт ПК' + (i.wait ? ' (' + i.wait + ')' : ': упражнения составятся при синхронизации'), i.err ? 'small warn' : 'small'))
+      box.appendChild(el('div', i.url, 'small'))
+      var acts = el('div', null, 'acts'), del = el('button', '✕ Убрать')
+      del.onclick = function () { hwInbox = hwInbox.filter(function (x) { return x.id !== i.id }); save(K.hwInbox, hwInbox); renderHw() }
+      acts.appendChild(del)
+      box.appendChild(acts)
+      list.appendChild(box)
+    })
+    var sets = hwVisible()
+    if (!sets.length && !hwInbox.length) list.appendChild(el('p', 'Пока пусто. Вставь ссылку, которую дали на курсах.', 'muted'))
+    sets.forEach(function (s) {
+      var pr = hwProg.sets[s.id] || null, n = P.hwItemCount(s) - ((pr && pr.bad) || []).length
+      var box = el('div', null, 'hw-item')
+      box.appendChild(el('div', s.title, 't'))
+      box.appendChild(el('div', (KIND_RU[s.kind] || s.kind) + ' · ' + n + ' вопр. · ' + hostOf(s.url) + (s.source === 'claude' ? ' · составил Claude' : ' · черновик ИИ: странный ответ - жми ⚠'), 'small'))
+      if (s.note) box.appendChild(el('div', 'задали: ' + s.note, 'small'))
+      box.appendChild(el('div', pr && pr.attempts ? 'последний ' + pr.last + '% · лучший ' + pr.best + '% · попыток ' + pr.attempts + ' · ' + fmtDate(pr.at) : 'ещё не делал', pr && pr.attempts ? (pr.best >= 80 ? 'small good' : 'small warn') : 'small'))
+      var acts = el('div', null, 'acts')
+      var go = el('button', pr && pr.attempts ? '▶ Ещё раз' : '▶ Делать', 'primary')
+      go.onclick = function () { startHw(s, false) }
+      acts.appendChild(go)
+      if (pr && pr.wrong && pr.wrong.length) {
+        var wr = el('button', '🔁 Ошибки · ' + pr.wrong.length)
+        wr.onclick = function () { startHw(s, true) }
+        acts.appendChild(wr)
+      }
+      var rule = el('button', '📘 Правило')
+      var ruleBox = el('div', s.ruleRu || 'Правила к набору нет.', 'feedback hw-rule hidden')
+      rule.onclick = function () { ruleBox.classList.toggle('hidden') }
+      acts.appendChild(rule)
+      var orig = el('a', '🔗 Оригинал')
+      // Только http(s): набор мог прийти из файла импорта - javascript:-ссылка выполнилась бы по нажатию
+      if (/^https?:\/\//i.test(s.url)) { orig.href = s.url; orig.target = '_blank'; orig.rel = 'noopener noreferrer' } else orig.classList.add('hidden')
+      acts.appendChild(orig)
+      if (LOCAL) {
+        var regen = el('button', '🎲 Новые')
+        regen.title = 'ИИ составит другие предложения на ту же тему'
+        regen.onclick = function () { hwGenerate({ url: s.url, topic: s.topic, note: s.note || '', id: s.id }, regen) }
+        acts.appendChild(regen)
+      }
+      var del = el('button', '🗑')
+      del.style.flex = '0 0 auto'
+      del.onclick = function () {
+        if (!confirm('Убрать «' + s.title + '»? Набор пропадёт и на другом устройстве после синхронизации.')) return
+        var prev = hwProg.sets[s.id] || { attempts: 0, best: 0, last: 0, at: '', wrong: [] }
+        hwProg.sets[s.id] = Object.assign({}, prev, { removed: true, changedAt: nowIso() })
+        save(K.hwProg, hwProg)
+        renderHw()
+        if (LOCAL) syncPc()
+      }
+      acts.appendChild(del)
+      box.appendChild(acts)
+      box.appendChild(ruleBox)
+      list.appendChild(box)
+    })
+  }
+
+  // ПК: ссылка -> ИИ (20-60 с). Тема нужна, если страница не читается (OUP рисует задание JavaScript-ом)
+  function hwGenerate(body, btn) {
+    var label = btn.textContent
+    btn.disabled = true
+    btn.textContent = '…'
+    $('hwMsg').textContent = 'Читаю страницу и составляю упражнения - 20-60 секунд…'
+    return fetch('/api/trainer/homework', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
+      .then(function (r) { return r.json().then(function (j) { return { ok: r.ok, j: j } }) })
+      .then(function (x) {
+        if (!x.ok) {
+          $('hwMsg').textContent = x.j.error || 'Не вышло'
+          if (x.j.needTopic) $('hwTopic').focus()
+          return false
+        }
+        mergeHw([x.j.set], x.j.progress)
+        $('hwMsg').textContent = 'Готово: «' + x.j.set.title + '» - ' + P.hwItemCount(x.j.set) + ' вопросов (' + x.j.pageNote + ')'
+        renderHw()
+        return true
+      })
+      .catch(function (e) { $('hwMsg').textContent = 'ПК не ответил: ' + e.message; return false })
+      .then(function (ok) { btn.disabled = false; btn.textContent = label; return ok })
+  }
+
+  $('hwAdd').onclick = function () {
+    var url = $('hwUrl').value.trim(), topic = $('hwTopic').value.trim(), note = $('hwNote').value.trim()
+    var item = P.makeHwInboxItem(url, topic, note, nowIso())
+    if (!item) { $('hwMsg').textContent = 'Нужна ссылка вида https://…'; return }
+    var clear = function () { $('hwUrl').value = ''; $('hwTopic').value = ''; $('hwNote').value = '' }
+    if (LOCAL) return hwGenerate({ url: item.url, topic: topic, note: note }, $('hwAdd')).then(function (ok) { if (ok) clear() })
+    if (hwSets.some(function (s) { return s.id === item.id })) {
+      var pr = hwProg.sets[item.id]
+      // Убранный раньше набор - вернуть в список (ПК ответил бы «уже есть», и ссылка пропала бы молча)
+      if (pr && pr.removed) { hwProg.sets[item.id] = Object.assign({}, pr, { removed: false, changedAt: nowIso() }); save(K.hwProg, hwProg); clear(); renderHw() }
+      $('hwMsg').textContent = pr && pr.removed ? 'Набор вернулся в список' : 'Этот набор уже есть в списке'
+      return
+    }
+    if (!hwInbox.some(function (i) { return i.id === item.id })) hwInbox.push(item)
+    save(K.hwInbox, hwInbox)
+    clear()
+    $('hwMsg').textContent = 'Сохранено. Упражнения составит ПК: «⬇ Экспорт» здесь → «⬆ Импорт» на ПК, потом «⬇ Экспорт» на ПК → «⬆ Импорт» здесь.' +
+      (item.topic || P.topicFromUrl(item.url) ? '' : ' Тема не видна из ссылки - если ПК не прочитает страницу, попросит тему.')
+    renderHw()
+  }
+  $('hwUrl').onkeydown = function (e) { if (e.key === 'Enter') { e.preventDefault(); $('hwAdd').onclick() } }
+  $('goHw').onclick = showHw
+  $('hwBack').onclick = function () { if (location.hash === '#homework') history.replaceState(null, '', location.pathname + location.search); showHome() }
+
+  // --- Занятие по набору ---
+  function startHw(set, onlyWrong) {
+    var pr = hwProg.sets[set.id]
+    var ids = onlyWrong && pr && pr.wrong && pr.wrong.length ? pr.wrong : null
+    var bad = (pr && pr.bad) || []
+    var qs = P.hwQuestions(set, ids, undefined, bad)
+    if (!qs.length) qs = P.hwQuestions(set, null, undefined, bad) // набор пересоставлен - старых вопросов с ошибками нет
+    if (!qs.length) return alert('В наборе не осталось вопросов: все помечены «с ошибкой». «🎲 Новые» на ПК составит другие.')
+    H = { set: set, qs: qs, pos: 0, right: 0, wrong: [], flagged: 0, only: !!ids, answered: false }
+    $('hwpRule').textContent = set.ruleRu || 'Правила к набору нет.'
+    $('hwpRule').classList.add('hidden')
+    $('hwpRuleBtn').classList.toggle('hidden', !set.ruleRu)
+    $('hwpCard').classList.remove('hidden')
+    $('hwpDone').classList.add('hidden')
+    acquireWakeLock()
+    show('hwPlay')
+    hwShowQ()
+  }
+  function hwShowQ() {
+    var q = H.qs[H.pos]
+    H.answered = false
+    $('hwpCount').textContent = (H.pos + 1) + ' / ' + H.qs.length
+    $('hwpBar').style.width = Math.round(H.pos / H.qs.length * 100) + '%'
+    $('hwpEx').textContent = q.exercise
+    $('hwpInstr').textContent = q.instructionRu || ''
+    $('hwpQ').textContent = q.q
+    $('hwpHint').textContent = q.hint ? 'подсказка: ' + q.hint : ''
+    $('hwpHint').classList.toggle('hidden', !q.hint)
+    $('hwpFb').classList.add('hidden')
+    var opts = $('hwpOpts')
+    opts.innerHTML = ''
+    opts.classList.toggle('hidden', q.mode !== 'choice')
+    $('hwpType').classList.toggle('hidden', q.mode !== 'gap')
+    if (q.mode === 'choice') {
+      q.options.forEach(function (o, i) {
+        var b = el('button', (i + 1) + '. ' + o)
+        b.onclick = function () { hwChoose(i) }
+        opts.appendChild(b)
+      })
+    } else {
+      $('hwpInput').value = ''
+      $('hwpInput').disabled = false
+      setTimeout(function () { $('hwpInput').focus() }, 30)
+    }
+    window.scrollTo(0, 0)
+  }
+  function hwChoose(i) {
+    if (!H || H.answered) return
+    var q = H.qs[H.pos]
+    Array.prototype.forEach.call($('hwpOpts').children, function (b, k) {
+      b.disabled = true
+      if (k === q.answer) b.classList.add('right')
+      else if (k === i) b.classList.add('wrong')
+    })
+    hwFeedback(i === q.answer)
+  }
+  function hwCheck(dontKnow) {
+    if (!H || H.answered) return
+    var q = H.qs[H.pos], input = $('hwpInput').value
+    if (!dontKnow && !input.trim()) return $('hwpInput').focus()
+    $('hwpInput').disabled = true
+    hwFeedback(!dontKnow && P.checkGap(input, q.answers))
+  }
+  function hwFeedback(ok) {
+    var q = H.qs[H.pos]
+    H.answered = true
+    if (ok) H.right++
+    else H.wrong.push(q.id)
+    $('hwpType').classList.add('hidden')
+    $('hwpVerdict').textContent = ok ? 'Верно ✓' : 'Неверно, правильно:'
+    $('hwpVerdict').className = ok ? 'good' : 'bad'
+    $('hwpAnswer').textContent = q.full
+    var also = q.mode === 'gap' && q.answers.length > 1 ? 'Тоже верно: ' + q.answers.slice(1).join(' / ') + '. ' : ''
+    $('hwpExplain').textContent = also + (q.explainRu || '')
+    $('hwpFb').classList.remove('hidden')
+    $('hwpNext').textContent = H.pos + 1 < H.qs.length ? 'Дальше' : 'Итог'
+    speak(q.full)
+    setTimeout(function () { $('hwpNext').focus() }, 30)
+  }
+  function hwNext() {
+    if (!H || !H.answered) return
+    if (++H.pos < H.qs.length) return hwShowQ()
+    hwFinish()
+  }
+  function hwFinish() {
+    var set = H.set, total = H.qs.length - H.flagged, score = total ? H.right / total * 100 : 0
+    var prev = hwProg.sets[set.id]
+    // Только ошибки - не попытка: обновляем, что осталось неверным; весь набор - попытка с результатом
+    if (total) hwProg.sets[set.id] = H.only && prev
+      ? Object.assign({}, prev, { wrong: H.wrong, at: nowIso() })
+      : P.recordAttempt(prev, score, H.wrong, nowIso())
+    save(K.hwProg, hwProg)
+    releaseWakeLock()
+    stopSpeaking()
+    $('hwpBar').style.width = '100%'
+    $('hwpCard').classList.add('hidden')
+    $('hwpDone').classList.remove('hidden')
+    $('hwpDoneTitle').textContent = (H.only ? 'Ошибки: ' : '') + H.right + ' из ' + total + ' (' + Math.round(score) + '%)' + (score >= 90 ? ' 🎉' : '')
+    var list = $('hwpDoneList')
+    list.innerHTML = ''
+    if (!H.wrong.length) list.appendChild(el('p', 'Без ошибок.'))
+    else {
+      list.appendChild(el('p', 'Где ошибся:'))
+      H.qs.filter(function (q) { return H.wrong.indexOf(q.id) >= 0 }).forEach(function (q) {
+        var p = el('p', null)
+        p.appendChild(el('span', q.full, 'warn'))
+        if (q.explainRu) p.appendChild(el('span', ' - ' + q.explainRu))
+        list.appendChild(p)
+      })
+    }
+    $('hwpWrong').classList.toggle('hidden', !H.wrong.length)
+    if (LOCAL) syncPc()
+  }
+  $('hwpCheck').onclick = function () { hwCheck(false) }
+  $('hwpDontKnow').onclick = function () { hwCheck(true) }
+  // stopPropagation: иначе тот же Enter дойдёт до document и сразу перелистнет ответ
+  $('hwpInput').onkeydown = function (e) { if (e.key === 'Enter') { e.preventDefault(); e.stopPropagation(); hwCheck(false) } }
+  $('hwpNext').onclick = hwNext
+  $('hwpSpeak').onclick = function () { if (H) speak(H.qs[H.pos].full) }
+  // ИИ ошибся (два верных варианта, неверный ответ): вопрос уходит из набора на всех устройствах и не считается
+  $('hwpBad').onclick = function () {
+    if (!H || !H.answered) return
+    var q = H.qs[H.pos], id = H.set.id
+    var pr = hwProg.sets[id] || { attempts: 0, best: 0, last: 0, at: '', wrong: [] }
+    hwProg.sets[id] = Object.assign({}, pr, { bad: (pr.bad || []).filter(function (x) { return x !== q.id }).concat([q.id]) })
+    save(K.hwProg, hwProg)
+    var w = H.wrong.indexOf(q.id)
+    if (w >= 0) H.wrong.splice(w, 1)
+    else H.right--
+    H.flagged++
+    hwNext()
+  }
+  $('hwpRuleBtn').onclick = function () { $('hwpRule').classList.toggle('hidden') }
+  $('hwpBack').onclick = function () {
+    if (H && H.pos > 0 && $('hwpDone').classList.contains('hidden') && !confirm('Выйти? Результат этой попытки не сохранится.')) return
+    releaseWakeLock()
+    showHw()
+  }
+  $('hwpToList').onclick = showHw
+  $('hwpAgain').onclick = function () { if (H) startHw(H.set, false) }
+  $('hwpWrong').onclick = function () { if (H) startHw(H.set, true) }
+  // На ПК - с клавиатуры: 1-4 - вариант, Enter - дальше
+  document.addEventListener('keydown', function (e) {
+    if (!H || $('hwPlay').classList.contains('hidden') || !$('hwpDone').classList.contains('hidden')) return
+    var q = H.qs[H.pos]
+    if (H.answered && e.key === 'Enter' && document.activeElement !== $('hwpNext')) { e.preventDefault(); hwNext() }
+    else if (!H.answered && q.mode === 'choice' && /^[1-4]$/.test(e.key) && Number(e.key) <= q.options.length) hwChoose(Number(e.key) - 1)
+  })
 
   // ---------- Настройки ----------
   // Кнопки-сегменты настроек: id блока -> поле SET
